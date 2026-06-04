@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.db
+.env
+vinted_data.db
+*.bat

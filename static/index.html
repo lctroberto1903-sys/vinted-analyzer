@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vinted Analyzer</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --teal: #09b1ba;
+      --teal-dark: #078a92;
+      --bg: #f5f5f5;
+      --card: #ffffff;
+      --text: #1a1a1a;
+      --muted: #666;
+      --border: #e0e0e0;
+      --radius: 10px;
+    }
+
+    body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+
+    header {
+      background: var(--teal);
+      color: white;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 1.3rem; font-weight: 700; }
+    header span { font-size: 1.5rem; }
+
+    .cookie-bar {
+      background: #fff8e1;
+      border-bottom: 1px solid #ffe082;
+      padding: 8px 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      color: #555;
+    }
+    .cookie-bar input {
+      flex: 1;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.85rem;
+    }
+    .cookie-bar button {
+      background: var(--teal);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 14px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    #cookie-status { color: var(--teal-dark); font-weight: 600; }
+
+    nav {
+      display: flex;
+      gap: 0;
+      border-bottom: 2px solid var(--teal);
+      padding: 0 24px;
+      background: white;
+    }
+    nav button {
+      padding: 12px 20px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      font-size: 0.95rem;
+      color: var(--muted);
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      transition: all 0.15s;
+    }
+    nav button.active {
+      color: var(--teal-dark);
+      border-bottom-color: var(--teal);
+      font-weight: 600;
+    }
+    nav button:hover:not(.active) { color: var(--teal); }
+
+    main { padding: 24px; max-width: 1100px; margin: 0 auto; }
+
+    .tab { display: none; }
+    .tab.active { display: block; }
+
+    .search-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .search-row input {
+      flex: 1;
+      min-width: 180px;
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 0.95rem;
+    }
+    .search-row input:focus { outline: 2px solid var(--teal); border-color: transparent; }
+    .btn {
+      padding: 10px 20px;
+      background: var(--teal);
+      color: white;
+      border: none;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-size: 0.95rem;
+      font-weight: 600;
+      transition: background 0.15s;
+    }
+    .btn:hover { background: var(--teal-dark); }
+    .btn-outline {
+      background: white;
+      color: var(--teal);
+      border: 2px solid var(--teal);
+    }
+    .btn-outline:hover { background: var(--teal); color: white; }
+    .btn-red { background: #e53935; }
+    .btn-red:hover { background: #b71c1c; }
+    .btn-sm { padding: 5px 12px; font-size: 0.82rem; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.07);
+      text-align: center;
+    }
+    .stat-card .val { font-size: 1.6rem; font-weight: 700; color: var(--teal-dark); }
+    .stat-card .lbl { font-size: 0.78rem; color: var(--muted); margin-top: 4px; }
+
+    .items-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 14px;
+    }
+    .item-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,.07);
+      transition: transform 0.15s, box-shadow 0.15s;
+      cursor: pointer;
+      text-decoration: none;
+      color: inherit;
+    }
+    .item-card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,.12); }
+    .item-card img { width: 100%; aspect-ratio: 1; object-fit: cover; background: #eee; }
+    .item-card .no-img {
+      width: 100%; aspect-ratio: 1; background: #f0f0f0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; color: #ccc;
+    }
+    .item-card .info { padding: 10px 12px; }
+    .item-card .title { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .item-card .price { font-size: 1rem; font-weight: 700; color: var(--teal-dark); margin-top: 4px; }
+    .item-card .meta { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
+
+    .profile-box {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.07);
+      display: flex;
+      gap: 24px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .profile-box img { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; background: #eee; }
+    .profile-box .no-photo { width:80px; height:80px; border-radius:50%; background:#e0f7fa; display:flex; align-items:center; justify-content:center; font-size:2rem; }
+    .profile-box .details h2 { font-size: 1.2rem; margin-bottom: 4px; }
+    .profile-box .details p { font-size: 0.85rem; color: var(--muted); }
+    .feedback-bar { display: flex; gap: 8px; margin-top: 10px; }
+    .fb { padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+    .fb.pos { background: #e8f5e9; color: #2e7d32; }
+    .fb.neu { background: #fff3e0; color: #e65100; }
+    .fb.neg { background: #ffebee; color: #c62828; }
+
+    .chart-container { background: var(--card); border-radius: var(--radius); padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.07); margin-bottom: 24px; }
+    .chart-container h3 { font-size: 1rem; margin-bottom: 14px; color: var(--muted); }
+
+    .monitor-table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: var(--radius); overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.07); margin-bottom: 20px; }
+    .monitor-table th, .monitor-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    .monitor-table th { background: #f9f9f9; font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+    .monitor-table tr:last-child td { border-bottom: none; }
+    .monitor-table tr:hover td { background: #fafffe; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+    .badge-teal { background: #e0f7fa; color: var(--teal-dark); }
+
+    .loading { text-align: center; padding: 40px; color: var(--muted); font-style: italic; }
+    .error { background: #ffebee; color: #c62828; padding: 12px 16px; border-radius: var(--radius); margin-bottom: 16px; font-size: 0.9rem; }
+    .success { background: #e8f5e9; color: #2e7d32; padding: 12px 16px; border-radius: var(--radius); margin-bottom: 16px; font-size: 0.9rem; }
+
+    .section-title { font-size: 1rem; font-weight: 700; color: var(--muted); margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    .change-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.07);
+      margin-bottom: 10px;
+    }
+    .change-card img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; background: #eee; }
+    .change-card .no-img-sm { width:56px; height:56px; border-radius:6px; background:#f0f0f0; display:flex; align-items:center; justify-content:center; font-size:1.4rem; color:#ccc; }
+    .change-card .change-info { flex: 1; }
+    .change-card .change-title { font-weight: 600; font-size: 0.9rem; }
+    .change-card .change-prices { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+    .arrow-down { color: #2e7d32; font-weight: 700; font-size: 1.1rem; }
+    .arrow-up   { color: #c62828; font-weight: 700; font-size: 1.1rem; }
+    .badge-green { background: #e8f5e9; color: #2e7d32; }
+    .badge-red   { background: #ffebee; color: #c62828; }
+    .badge-grey  { background: #f5f5f5; color: #666; }
+
+    .comp-row {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.07);
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+    }
+    .comp-row .comp-title { flex: 1; font-weight: 600; }
+    .comp-row .comp-prices { display: flex; gap: 18px; }
+    .comp-row .comp-price-item { text-align: center; }
+    .comp-row .comp-price-item .val { font-size: 1rem; font-weight: 700; }
+    .comp-row .comp-price-item .lbl { font-size: 0.72rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+
+<header>
+  <span>👗</span>
+  <h1>Vinted Analyzer</h1>
+  <a href="/logout" style="margin-left:auto;color:white;opacity:0.75;font-size:0.85rem;text-decoration:none;padding:6px 12px;border:1px solid rgba(255,255,255,0.4);border-radius:6px">Esci</a>
+</header>
+
+<div class="cookie-bar">
+  <span>🔐 Cookie sessione (opzionale, per articoli privati):</span>
+  <input type="password" id="cookie-input" placeholder="Incolla il valore del cookie _vinted_fr_session o simile…" />
+  <button onclick="saveCookie()">Salva</button>
+  <span id="cookie-status"></span>
+</div>
+
+<nav>
+  <button class="active" onclick="showTab('items', this)">📦 Articoli Venditori</button>
+  <button onclick="showTab('monitor', this)">📊 Monitoraggio Prezzi</button>
+  <button onclick="showTab('profile', this)">👤 Statistiche Profilo</button>
+  <button onclick="showTab('search', this)">🔍 Ricerca Mercato</button>
+  <button onclick="showTab('analysis', this)">📈 Analisi & Concorrenza</button>
+</nav>
+
+<main>
+  <!-- ── TAB: ARTICOLI ── -->
+  <div id="tab-items" class="tab active">
+    <div class="search-row">
+      <input type="text" id="items-username" placeholder="Username o ID numerico Vinted (es. mario_rossi oppure 253308747)" onkeydown="if(event.key==='Enter')loadItems()" />
+      <button class="btn" onclick="loadItems()">Analizza</button>
+      <button class="btn btn-outline" onclick="loadItems(true)">📸 Salva snapshot</button>
+    </div>
+    <div id="items-msg"></div>
+    <div id="items-stats" class="stats-grid" style="display:none"></div>
+    <div id="items-results"></div>
+  </div>
+
+  <!-- ── TAB: MONITORAGGIO ── -->
+  <div id="tab-monitor" class="tab">
+    <div class="search-row">
+      <input type="text" id="monitor-username" placeholder="Aggiungi venditore da monitorare…" onkeydown="if(event.key==='Enter')addMonitor()" />
+      <button class="btn" onclick="addMonitor()">+ Aggiungi</button>
+      <button class="btn btn-outline" onclick="refreshAll()">🔄 Aggiorna tutti</button>
+    </div>
+    <div id="monitor-msg"></div>
+    <table class="monitor-table">
+      <thead><tr><th>Venditore</th><th>ID</th><th>Aggiunto</th><th>Azioni</th></tr></thead>
+      <tbody id="monitor-tbody"></tbody>
+    </table>
+
+    <div class="section-title">Storico prezzi articolo</div>
+    <div class="search-row">
+      <input type="text" id="hist-username" placeholder="Username" />
+      <input type="number" id="hist-item-id" placeholder="ID articolo" />
+      <button class="btn" onclick="loadPriceHistory()">Mostra storico</button>
+    </div>
+    <div id="hist-msg"></div>
+    <div class="chart-container" id="price-chart-wrap" style="display:none">
+      <h3 id="price-chart-title">Storico prezzo</h3>
+      <canvas id="price-chart" height="80"></canvas>
+    </div>
+  </div>
+
+  <!-- ── TAB: PROFILO ── -->
+  <div id="tab-profile" class="tab">
+    <div class="search-row">
+      <input type="text" id="profile-username" placeholder="Username o ID numerico" onkeydown="if(event.key==='Enter')loadProfile()" />
+      <button class="btn" onclick="loadProfile()">Analizza</button>
+      <button class="btn btn-outline" onclick="loadProfile(true)">📸 Salva snapshot</button>
+    </div>
+    <div id="profile-msg"></div>
+    <div id="profile-box"></div>
+    <div class="stats-grid" id="profile-stats" style="display:none"></div>
+    <div class="chart-container" id="profile-chart-wrap" style="display:none">
+      <h3>Storico articoli in vendita</h3>
+      <canvas id="profile-items-chart" height="70"></canvas>
+    </div>
+    <div class="chart-container" id="profile-fb-wrap" style="display:none">
+      <h3>Storico feedback</h3>
+      <canvas id="profile-fb-chart" height="70"></canvas>
+    </div>
+  </div>
+
+  <!-- ── TAB: RICERCA ── -->
+  <div id="tab-search" class="tab">
+    <div class="search-row">
+      <input type="text" id="search-q" placeholder="Parola chiave (es. giacca Nike M)" onkeydown="if(event.key==='Enter')doSearch()" />
+      <input type="number" id="search-min" placeholder="Min €" style="max-width:90px" />
+      <input type="number" id="search-max" placeholder="Max €" style="max-width:90px" />
+      <select id="search-order" style="padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);font-size:0.95rem;background:white;color:var(--text)">
+        <option value="newest_first">Più recenti</option>
+        <option value="relevance">Rilevanza</option>
+        <option value="price_low_to_high">Prezzo: basso → alto</option>
+        <option value="price_high_to_low">Prezzo: alto → basso</option>
+      </select>
+      <button class="btn" onclick="doSearch()">Cerca</button>
+    </div>
+    <div id="search-msg"></div>
+    <div id="search-stats" class="stats-grid" style="display:none"></div>
+    <div id="search-results"></div>
+    <div id="search-more-wrap" style="display:none;text-align:center;margin-top:20px">
+      <button class="btn btn-outline" onclick="loadMoreSearch()">Carica altri 96 risultati</button>
+      <div id="search-page-info" style="font-size:0.82rem;color:var(--muted);margin-top:6px"></div>
+    </div>
+  </div>
+
+  <!-- ── TAB: ANALISI ── -->
+  <div id="tab-analysis" class="tab">
+
+    <!-- SEZIONE: Variazione Prezzi -->
+    <div class="section-title">Variazione Prezzi tra Snapshot</div>
+    <div class="search-row">
+      <input type="text" id="analysis-username" placeholder="Username o ID numerico" onkeydown="if(event.key==='Enter')loadAnalysis()" />
+      <button class="btn" onclick="loadAnalysis()">Analizza</button>
+    </div>
+    <p style="font-size:0.82rem;color:var(--muted);margin-bottom:16px">⚠️ Richiede almeno 2 snapshot salvati. Usa "Salva snapshot" nella tab Articoli Venditori.</p>
+    <div id="analysis-msg"></div>
+
+    <!-- Price changes list -->
+    <div id="price-changes-section" style="display:none">
+      <div class="section-title" style="margin-top:24px">Prezzi modificati</div>
+      <div id="price-changes-list"></div>
+    </div>
+
+    <!-- Trends charts -->
+    <div id="trends-section" style="display:none">
+      <div class="stats-grid" id="trends-stats" style="margin-top:24px"></div>
+      <div class="chart-container" style="margin-top:16px">
+        <h3>Articoli aggiunti vs venduti (stimato)</h3>
+        <canvas id="trends-added-sold-chart" height="80"></canvas>
+      </div>
+      <div class="chart-container" style="margin-top:16px">
+        <h3>Guadagno stimato per periodo (€)</h3>
+        <canvas id="trends-revenue-chart" height="80"></canvas>
+      </div>
+    </div>
+
+    <!-- SEZIONE: Concorrenza -->
+    <div class="section-title" style="margin-top:32px">Analisi Concorrenza</div>
+    <div class="search-row">
+      <input type="text" id="comp-q" placeholder="Parola chiave (es. Nike Air Force 42)" onkeydown="if(event.key==='Enter')loadCompetition()" />
+      <input type="text" id="comp-username" placeholder="Il tuo username/ID (opzionale)" style="max-width:220px" />
+      <button class="btn" onclick="loadCompetition()">Analizza mercato</button>
+    </div>
+    <div id="comp-msg"></div>
+    <div id="comp-stats" class="stats-grid" style="display:none;margin-top:16px"></div>
+    <div id="comp-comparison" style="display:none;margin-top:16px"></div>
+    <div id="comp-sample" style="margin-top:16px"></div>
+  </div>
+</main>
+
+<script>
+const api = (path, opts) => fetch('/api' + path, opts).then(r => r.json());
+
+function showTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  btn.classList.add('active');
+}
+
+async function saveCookie() {
+  const val = document.getElementById('cookie-input').value.trim();
+  if (!val) return;
+  await api('/cookie', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({cookie: val}) });
+  document.getElementById('cookie-status').textContent = '✓ Salvato';
+}
+
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+function msg(id, text, type='') {
+  const el = document.getElementById(id);
+  if (!text) { el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="${type}">${text}</div>`;
+}
+
+function statCards(stats, mapping) {
+  return mapping.map(([key, label, fmt]) => {
+    const val = stats[key] ?? 0;
+    return `<div class="stat-card"><div class="val">${fmt ? fmt(val) : val}</div><div class="lbl">${label}</div></div>`;
+  }).join('');
+}
+
+function parsePrice(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'number') return raw;
+  if (typeof raw === 'string') return parseFloat(raw);
+  if (typeof raw === 'object') {
+    const v = raw.amount ?? raw.value ?? raw.price ?? null;
+    return v !== null ? parseFloat(v) : null;
+  }
+  return null;
+}
+
+function itemCard(item) {
+  const photo = (item.photos && item.photos[0]) ? item.photos[0].url : (item.photo_url || '');
+  const url = item.url || item.item_url || '#';
+  const img = photo ? `<img src="${photo}" loading="lazy" alt="${item.title||''}" />` : `<div class="no-img">📷</div>`;
+  const p = parsePrice(item.price);
+  const price = p !== null && !isNaN(p) ? `€${p.toFixed(2)}` : '—';
+  return `<a class="item-card" href="${url}" target="_blank" rel="noopener">
+    ${img}
+    <div class="info">
+      <div class="title">${item.title || 'Articolo'}</div>
+      <div class="price">${price}</div>
+      <div class="meta">${item.status || item.item_id || ''}</div>
+    </div>
+  </a>`;
+}
+
+function euro(v) { return '€' + parseFloat(v).toFixed(2); }
+function num(v)  { return parseInt(v).toLocaleString('it-IT'); }
+
+function profileAge(dateStr) {
+  if (!dateStr) return '—';
+  const days = Math.floor((Date.now() - new Date(dateStr)) / 86400000);
+  if (days < 30) return `${days} giorni`;
+  if (days < 365) return `${Math.floor(days / 30)} mesi`;
+  const years = Math.floor(days / 365);
+  const months = Math.floor((days % 365) / 30);
+  return months > 0 ? `${years} anni e ${months} mesi` : `${years} anni`;
+}
+
+// ── TAB ARTICOLI ─────────────────────────────────────────────────────────────
+
+async function loadItems(snapshot = false) {
+  const username = document.getElementById('items-username').value.trim();
+  if (!username) return;
+  msg('items-msg', '⏳ Caricamento in corso…');
+  document.getElementById('items-results').innerHTML = '';
+  document.getElementById('items-stats').style.display = 'none';
+
+  const url = `/items/${username}` + (snapshot ? '?snapshot=true' : '');
+  const data = await api(url).catch(e => ({ error: e.message }));
+  if (data.error || data.detail) { msg('items-msg', data.detail || data.error, 'error'); return; }
+  msg('items-msg', '');
+
+  const { items, stats } = data;
+  const statsEl = document.getElementById('items-stats');
+  statsEl.style.display = 'grid';
+  statsEl.innerHTML = statCards(stats, [
+    ['count', 'Articoli', num],
+    ['min_price', 'Prezzo min', euro],
+    ['max_price', 'Prezzo max', euro],
+    ['avg_price', 'Prezzo medio', euro],
+    ['median_price', 'Mediana', euro],
+    ['total_value', 'Valore totale', euro],
+  ]);
+  if (snapshot) msg('items-msg', '✅ Snapshot salvato!', 'success');
+  document.getElementById('items-results').innerHTML = `<div class="items-grid">${items.map(itemCard).join('')}</div>`;
+}
+
+// ── TAB MONITORAGGIO ──────────────────────────────────────────────────────────
+
+async function loadMonitors() {
+  const list = await api('/monitor');
+  const tbody = document.getElementById('monitor-tbody');
+  if (!list.length) { tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);font-style:italic">Nessun venditore monitorato</td></tr>'; return; }
+  tbody.innerHTML = list.map(s => `
+    <tr>
+      <td><strong>${s.login}</strong></td>
+      <td><span class="badge badge-teal">#${s.user_id}</span></td>
+      <td style="font-size:0.8rem;color:var(--muted)">${s.added_at.split('T')[0]}</td>
+      <td>
+        <button class="btn btn-sm btn-outline" onclick="viewSeller('${s.login}')">Vedi</button>
+        <button class="btn btn-sm btn-red" style="margin-left:6px" onclick="removeMonitor(${s.user_id})">Rimuovi</button>
+      </td>
+    </tr>`).join('');
+}
+
+async function addMonitor() {
+  const u = document.getElementById('monitor-username').value.trim();
+  if (!u) return;
+  msg('monitor-msg', '⏳ Aggiunta…');
+  const r = await api('/monitor', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({username: u}) }).catch(e => ({detail: e.message}));
+  if (r.detail) { msg('monitor-msg', r.detail, 'error'); return; }
+  msg('monitor-msg', `✅ ${r.login} aggiunto al monitoraggio`, 'success');
+  document.getElementById('monitor-username').value = '';
+  loadMonitors();
+}
+
+async function removeMonitor(uid) {
+  await api(`/monitor/${uid}`, { method: 'DELETE' });
+  loadMonitors();
+}
+
+function viewSeller(login) {
+  document.getElementById('items-username').value = login;
+  showTab('items', document.querySelector('nav button'));
+  loadItems();
+}
+
+async function refreshAll() {
+  msg('monitor-msg', '⏳ Aggiornamento snapshot per tutti i venditori…');
+  const results = await api('/monitor/refresh', { method: 'POST' });
+  const ok = results.filter(r => r.ok).length;
+  const fail = results.filter(r => !r.ok).length;
+  msg('monitor-msg', `✅ Aggiornati: ${ok} | ❌ Errori: ${fail}`, ok > 0 ? 'success' : 'error');
+}
+
+async function loadPriceHistory() {
+  const username = document.getElementById('hist-username').value.trim();
+  const itemId = parseInt(document.getElementById('hist-item-id').value);
+  if (!username || !itemId) { msg('hist-msg', 'Inserisci username e ID articolo', 'error'); return; }
+  const data = await api(`/items/${username}/history/${itemId}`).catch(e => null);
+  if (!data || !data.length) { msg('hist-msg', 'Nessun dato storico trovato. Salva prima uno snapshot.', 'error'); return; }
+  msg('hist-msg', '');
+  document.getElementById('price-chart-wrap').style.display = 'block';
+  document.getElementById('price-chart-title').textContent = `Storico prezzo — articolo #${itemId}`;
+  renderLineChart('price-chart', data.map(d => d.captured_at.split('T')[0]), data.map(d => d.price), 'Prezzo (€)');
+}
+
+// ── TAB PROFILO ───────────────────────────────────────────────────────────────
+
+let profileCharts = {};
+
+async function loadProfile(snapshot = false) {
+  const username = document.getElementById('profile-username').value.trim();
+  if (!username) return;
+  msg('profile-msg', '⏳ Caricamento profilo…');
+  document.getElementById('profile-box').innerHTML = '';
+
+  const url = snapshot ? `/profile/${username}/snapshot` : `/profile/${username}`;
+  const data = await api(url).catch(e => ({ error: e.message }));
+  if (data.error || data.detail) { msg('profile-msg', data.detail || data.error, 'error'); return; }
+  msg('profile-msg', '');
+
+  const p = data.profile;
+  const photo = p.photo ? `<img src="${p.photo.url||p.photo.thumbnails?.[0]?.url||''}" alt="${p.login}" />` : `<div class="no-photo">👤</div>`;
+  document.getElementById('profile-box').innerHTML = `
+    <div class="profile-box">
+      ${photo}
+      <div class="details">
+        <h2>${p.login || username}</h2>
+        <p>Membro dal ${(p.created_at||'').split('T')[0] || '—'} · <strong>${profileAge(p.created_at)}</strong></p>
+        <p style="margin-top:4px">🌍 ${p.country_title || p.country_iso_code || '—'}</p>
+        <div class="feedback-bar">
+          <span class="fb pos">👍 ${p.positive_feedback_count || 0}</span>
+          <span class="fb neu">😐 ${p.neutral_feedback_count || 0}</span>
+          <span class="fb neg">👎 ${p.negative_feedback_count || 0}</span>
+        </div>
+      </div>
+    </div>`;
+
+  const statsEl = document.getElementById('profile-stats');
+  // Inject computed fields for stat cards
+  p._age_days = p.created_at ? Math.floor((Date.now() - new Date(p.created_at)) / 86400000) : 0;
+  p._total_feedback = (p.positive_feedback_count||0) + (p.neutral_feedback_count||0) + (p.negative_feedback_count||0);
+
+  statsEl.style.display = 'grid';
+  statsEl.innerHTML = statCards(p, [
+    ['item_count', 'Articoli attivi', num],
+    ['total_items_count', 'Articoli totali', num],
+    ['followers_count', 'Follower', num],
+    ['following_count', 'Following', num],
+    ['feedback_reputation', 'Reputazione', v => (parseFloat(v)*100).toFixed(0)+'%'],
+    ['_total_feedback', 'Feedback totali', num],
+    ['given_item_count', 'Venduti', num],
+    ['taken_item_count', 'Acquistati', num],
+    ['_age_days', 'Giorni su Vinted', num],
+  ]);
+
+  const history = data.history || [];
+  if (history.length > 1) {
+    const labels = history.map(h => h.captured_at.split('T')[0]);
+    document.getElementById('profile-chart-wrap').style.display = 'block';
+    document.getElementById('profile-fb-wrap').style.display = 'block';
+    renderLineChart('profile-items-chart', labels, history.map(h => h.item_count), 'Articoli attivi');
+    renderLineChart('profile-fb-chart', labels, history.map(h => h.positive_feedback_count), 'Feedback positivi', '#4caf50');
+  }
+  if (snapshot) msg('profile-msg', '✅ Snapshot profilo salvato!', 'success');
+}
+
+// ── TAB RICERCA ───────────────────────────────────────────────────────────────
+
+let _searchState = { q: '', min: '', max: '', order: 'newest_first', page: 1, totalPages: 1, allItems: [] };
+
+async function doSearch() {
+  const q = document.getElementById('search-q').value.trim();
+  if (!q) return;
+  _searchState = {
+    q,
+    min: document.getElementById('search-min').value,
+    max: document.getElementById('search-max').value,
+    order: document.getElementById('search-order').value,
+    page: 1, totalPages: 1, allItems: []
+  };
+  msg('search-msg', '⏳ Ricerca in corso…');
+  document.getElementById('search-results').innerHTML = '';
+  document.getElementById('search-stats').style.display = 'none';
+  document.getElementById('search-more-wrap').style.display = 'none';
+  await _fetchSearchPage();
+}
+
+async function loadMoreSearch() {
+  if (_searchState.page >= _searchState.totalPages) return;
+  _searchState.page++;
+  msg('search-msg', `⏳ Caricamento pagina ${_searchState.page}…`);
+  await _fetchSearchPage();
+}
+
+async function _fetchSearchPage() {
+  const { q, min, max, order, page } = _searchState;
+  let url = `/search?q=${encodeURIComponent(q)}&page=${page}&order=${order}`;
+  if (min) url += `&min_price=${min}`;
+  if (max) url += `&max_price=${max}`;
+
+  const data = await api(url).catch(e => ({ error: e.message }));
+  if (data.error || data.detail) { msg('search-msg', data.detail || data.error, 'error'); return; }
+  msg('search-msg', '');
+
+  const { items, pagination } = data;
+  _searchState.totalPages = pagination?.total_pages ?? 1;
+  _searchState.allItems.push(...items);
+
+  // Ricalcola stats su tutti gli articoli caricati finora
+  const prices = _searchState.allItems.map(i => parsePrice(i.price)).filter(p => p !== null && !isNaN(p));
+  if (prices.length) {
+    const statsEl = document.getElementById('search-stats');
+    statsEl.style.display = 'grid';
+    const avg = prices.reduce((a, b) => a + b, 0) / prices.length;
+    statsEl.innerHTML = statCards(
+      { count: _searchState.allItems.length, min_price: Math.min(...prices), max_price: Math.max(...prices), avg_price: avg },
+      [['count','Risultati',num],['min_price','Prezzo min',euro],['max_price','Prezzo max',euro],['avg_price','Prezzo medio',euro]]
+    );
+  }
+
+  // Aggiunge le nuove card alla griglia esistente
+  let grid = document.getElementById('search-grid');
+  if (!grid) {
+    document.getElementById('search-results').innerHTML = '<div class="items-grid" id="search-grid"></div>';
+    grid = document.getElementById('search-grid');
+  }
+  grid.insertAdjacentHTML('beforeend', items.map(itemCard).join(''));
+
+  // Mostra/nascondi pulsante "Carica altri"
+  const moreWrap = document.getElementById('search-more-wrap');
+  const pageInfo = document.getElementById('search-page-info');
+  if (_searchState.page < _searchState.totalPages) {
+    moreWrap.style.display = 'block';
+    pageInfo.textContent = `Pagina ${_searchState.page} di ${_searchState.totalPages} — ${_searchState.allItems.length} articoli caricati`;
+  } else {
+    moreWrap.style.display = 'none';
+    msg('search-msg', `✅ Tutti i ${_searchState.allItems.length} articoli caricati`, 'success');
+  }
+}
+
+// ── TAB ANALISI ───────────────────────────────────────────────────────────────
+
+async function loadAnalysis() {
+  const username = document.getElementById('analysis-username').value.trim();
+  if (!username) return;
+  msg('analysis-msg', '⏳ Caricamento analisi…');
+  document.getElementById('price-changes-section').style.display = 'none';
+  document.getElementById('trends-section').style.display = 'none';
+
+  const [changesData, trendsData] = await Promise.all([
+    api(`/analysis/price-changes/${username}`).catch(e => ({ error: e.message })),
+    api(`/analysis/trends/${username}`).catch(e => ({ error: e.message })),
+  ]);
+
+  if (changesData.error || changesData.detail) {
+    msg('analysis-msg', changesData.detail || changesData.error, 'error');
+    return;
+  }
+  msg('analysis-msg', '');
+
+  // Price changes
+  const changes = changesData.changes || [];
+  const priceChangesSection = document.getElementById('price-changes-section');
+  if (changes.length === 0) {
+    document.getElementById('price-changes-list').innerHTML = '<p style="color:var(--muted);font-style:italic">Nessuna variazione trovata. Salva almeno 2 snapshot.</p>';
+  } else {
+    document.getElementById('price-changes-list').innerHTML = changes.map(c => {
+      const img = c.photo_url ? `<img src="${c.photo_url}" />` : `<div class="no-img-sm">📷</div>`;
+      const arrow = c.direction === 'down' ? `<span class="arrow-down">↓</span>` : `<span class="arrow-up">↑</span>`;
+      const badgeCls = c.direction === 'down' ? 'badge-green' : 'badge-red';
+      const sign = c.change_pct > 0 ? '+' : '';
+      return `<a class="change-card" href="${c.item_url||'#'}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">
+        ${img}
+        <div class="change-info">
+          <div class="change-title">${c.title || 'Articolo'}</div>
+          <div class="change-prices">€${(c.old_price||0).toFixed(2)} → €${(c.new_price||0).toFixed(2)}</div>
+        </div>
+        ${arrow}
+        <span class="badge ${badgeCls}">${sign}${c.change_pct}%</span>
+      </a>`;
+    }).join('');
+  }
+  priceChangesSection.style.display = 'block';
+
+  // Trends
+  if (!trendsData.error && trendsData.periods && trendsData.periods.length > 0) {
+    const periods = trendsData.periods;
+    const totalSold = periods.reduce((s, p) => s + p.sold_est, 0);
+    const totalAdded = periods.reduce((s, p) => s + p.added, 0);
+    const totalRevenue = trendsData.revenue_est_total || 0;
+
+    document.getElementById('trends-stats').innerHTML = statCards(
+      { sold: totalSold, added: totalAdded, revenue: totalRevenue, periods: periods.length },
+      [
+        ['sold', 'Venduti stimati', num],
+        ['added', 'Articoli aggiunti', num],
+        ['revenue', 'Guadagno stimato €', v => '€' + parseFloat(v).toFixed(2)],
+        ['periods', 'Periodi monitorati', num],
+      ]
+    );
+
+    const labels = periods.map(p => p.to.split('T')[0]);
+    renderBarChart('trends-added-sold-chart', labels,
+      [
+        { label: 'Aggiunti', data: periods.map(p => p.added), color: '#09b1ba' },
+        { label: 'Venduti (stima)', data: periods.map(p => p.sold_est), color: '#ff7043' },
+      ]
+    );
+    renderLineChart('trends-revenue-chart', labels, periods.map(p => p.revenue_est), 'Guadagno stimato (€)', '#4caf50');
+
+    document.getElementById('trends-section').style.display = 'block';
+  } else if (!trendsData.error) {
+    const note = document.createElement('p');
+    note.style.cssText = 'color:var(--muted);font-style:italic;margin-top:16px';
+    note.textContent = 'Nessun dato di tendenza. Salva più snapshot nel tempo.';
+    document.getElementById('trends-section').insertAdjacentElement('afterbegin', note);
+    document.getElementById('trends-section').style.display = 'block';
+  }
+}
+
+async function loadCompetition() {
+  const q = document.getElementById('comp-q').value.trim();
+  const username = document.getElementById('comp-username').value.trim();
+  if (!q) return;
+  msg('comp-msg', '⏳ Analisi concorrenza in corso…');
+  document.getElementById('comp-stats').style.display = 'none';
+  document.getElementById('comp-comparison').style.display = 'none';
+  document.getElementById('comp-sample').innerHTML = '';
+
+  let url = `/analysis/competition?q=${encodeURIComponent(q)}`;
+  if (username) url += `&username=${encodeURIComponent(username)}`;
+
+  const data = await api(url).catch(e => ({ error: e.message }));
+  if (data.error || data.detail) { msg('comp-msg', data.detail || data.error, 'error'); return; }
+  msg('comp-msg', '');
+
+  // Market stats
+  const statsEl = document.getElementById('comp-stats');
+  statsEl.style.display = 'grid';
+  statsEl.innerHTML = statCards(
+    { count: data.market_count, avg: data.market_avg, min: data.market_min, max: data.market_max },
+    [
+      ['count', 'Articoli simili', num],
+      ['avg', 'Prezzo medio', euro],
+      ['min', 'Prezzo min', euro],
+      ['max', 'Prezzo max', euro],
+    ]
+  );
+
+  // User comparison table
+  if (data.user_comparison && data.user_comparison.length > 0) {
+    const compEl = document.getElementById('comp-comparison');
+    compEl.style.display = 'block';
+    compEl.innerHTML = `
+      <div class="section-title">I tuoi articoli vs mercato</div>
+      ${data.user_comparison.map(c => {
+        const badgeCls = c.position === 'sopra' ? 'badge-red' : (c.position === 'sotto' ? 'badge-green' : 'badge-teal');
+        const sign = c.diff_pct > 0 ? '+' : '';
+        return `<div class="comp-row">
+          <div class="comp-title">${c.title}</div>
+          <div class="comp-prices">
+            <div class="comp-price-item"><div class="val">€${(c.your_price||0).toFixed(2)}</div><div class="lbl">Tuo prezzo</div></div>
+            <div class="comp-price-item"><div class="val">€${(c.market_avg||0).toFixed(2)}</div><div class="lbl">Media mercato</div></div>
+            <div class="comp-price-item"><span class="badge ${badgeCls}">${sign}${c.diff_pct}% ${c.position}</span></div>
+          </div>
+        </div>`;
+      }).join('')}`;
+  }
+
+  // Sample market items
+  if (data.market_items && data.market_items.length) {
+    document.getElementById('comp-sample').innerHTML =
+      `<div class="section-title">Esempi dal mercato</div><div class="items-grid">${data.market_items.map(itemCard).join('')}</div>`;
+  }
+}
+
+// ── Chart helpers ─────────────────────────────────────────────────────────────
+
+const chartInstances = {};
+function renderLineChart(canvasId, labels, values, label, color = '#09b1ba') {
+  if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  chartInstances[canvasId] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{ label, data: values, borderColor: color, backgroundColor: color + '22', tension: 0.35, fill: true, pointRadius: 4 }]
+    },
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false } } }
+  });
+}
+
+function renderBarChart(canvasId, labels, datasets, ) {
+  if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  chartInstances[canvasId] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: datasets.map(d => ({
+        label: d.label,
+        data: d.data,
+        backgroundColor: d.color + 'cc',
+        borderColor: d.color,
+        borderWidth: 1,
+      }))
+    },
+    options: { plugins: { legend: { display: true } }, scales: { y: { beginAtZero: true } } }
+  });
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadMonitors();
+</script>
+</body>
+</html>
