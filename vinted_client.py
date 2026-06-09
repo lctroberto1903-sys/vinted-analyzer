@@ -17,41 +17,71 @@ BASE_URL = "https://www.vinted.it/api/v2"
 def make_session(cookie: Optional[str] = None) -> requests.Session:
     s = requests.Session()
     s.headers.update(HEADERS)
+    # Always visit homepage first to get base session cookies
+    try:
+        s.get("https://www.vinted.it/", timeout=15)
+    except Exception:
+        pass
+    # Then apply user cookie into the cookie jar (not as header)
     if cookie:
-        s.headers["Cookie"] = cookie
-    else:
-        # Visit homepage to obtain session cookies automatically
-        try:
-            s.get("https://www.vinted.it/", timeout=15)
-        except Exception:
-            pass
+        for part in cookie.split(";"):
+            part = part.strip()
+            if "=" in part:
+                name, _, value = part.partition("=")
+                s.cookies.set(name.strip(), value.strip(), domain="www.vinted.it")
     return s
 
 
 def get_user_by_login(session: requests.Session, login: str) -> dict:
     """Resolve a username or numeric ID to a user profile."""
+    login = login.strip()
+
     # Accept direct numeric ID
-    if login.strip().isdigit():
-        user_id = int(login.strip())
-        profile = get_user_profile(session, user_id)
+    if login.isdigit():
+        profile = get_user_profile(session, int(login))
         if not profile:
             raise ValueError(f"Utente con ID '{login}' non trovato")
         return profile
 
-    # Try member page redirect for text usernames
-    resp = session.get(
-        f"https://www.vinted.it/member/{login}",
-        timeout=15,
-        allow_redirects=True,
-    )
-    match = re.search(r"/member/(\d+)", resp.url)
-    if not match:
-        raise ValueError(f"Utente '{login}' non trovato")
-    user_id = int(match.group(1))
-    profile = get_user_profile(session, user_id)
-    if not profile:
-        raise ValueError(f"Utente '{login}' non trovato")
-    return profile
+    # Use a clean anonymous session for the member page lookup —
+    # the user cookie can cause auth redirects that break the ID extraction
+    anon = requests.Session()
+    anon.headers.update(HEADERS)
+    try:
+        anon.get("https://www.vinted.it/", timeout=15)
+    except Exception:
+        pass
+
+    # Try member page redirect with clean session
+    for variant in [login, login.replace("_", ""), login.lower(), login.lower().replace("_", "")]:
+        try:
+            resp = anon.get(
+                f"https://www.vinted.it/member/{variant}",
+                timeout=15,
+                allow_redirects=True,
+            )
+            match = re.search(r"/member/(\d+)", resp.url)
+            if match:
+                profile = get_user_profile(session, int(match.group(1)))
+                if profile:
+                    return profile
+        except Exception:
+            continue
+
+    # Fallback: API search endpoint
+    try:
+        resp = session.get(f"{BASE_URL}/users", params={"login": login}, timeout=15)
+        if resp.status_code == 200:
+            users = resp.json().get("users", [])
+            for u in users:
+                if u.get("login", "").lower() == login.lower():
+                    return u
+            if users:
+                return users[0]
+    except Exception:
+        pass
+
+    raise ValueError(f"Utente '{login}' non trovato. Prova con l'ID numerico dal profilo Vinted.")
 
 
 def get_user_profile(session: requests.Session, user_id: int) -> dict:

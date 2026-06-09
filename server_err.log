@@ -1,0 +1,20 @@
+C:\Users\Roberto\Desktop\Claude workspace\vinted-analyzer\main.py:206: DeprecationWarning: 
+        on_event is deprecated, use lifespan event handlers instead.
+
+        Read more about it in the
+        [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+        
+  @app.on_event("startup")
+C:\Users\Roberto\Desktop\Claude workspace\vinted-analyzer\main.py:222: DeprecationWarning: 
+        on_event is deprecated, use lifespan event handlers instead.
+
+        Read more about it in the
+        [FastAPI docs for Lifespan Events](https://fastapi.tiangolo.com/advanced/events/).
+        
+  @app.on_event("shutdown")
+INFO:     Will watch for changes in these directories: ['C:\\Users\\Roberto\\Desktop\\Claude workspace\\vinted-analyzer']
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [20328] using WatchFiles
+INFO:     Started server process [24560]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.

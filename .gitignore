@@ -4,3 +4,4 @@ __pycache__/
 .env
 vinted_data.db
 *.bat
+session_cookie.txt
